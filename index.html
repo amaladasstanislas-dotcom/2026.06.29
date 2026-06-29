@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shadow Chat</title>
+  <link rel="stylesheet" href="/index.css">
+  <!-- Import Inter and JetBrains Mono fonts for premium typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body class="bg-zinc-50 dark:bg-zinc-950 text-zinc-800 dark:text-zinc-100 font-sans antialiased h-screen overflow-hidden transition-colors duration-200">
+  
+  <script type="importmap">
+    {
+      "imports": {
+        "@google/genai": "https://esm.sh/@google/genai@^0.7.0",
+        "marked": "https://esm.sh/marked@^15.0.7"
+      }
+    }
+  </script>
+
+  <!-- Main Chat Application Container -->
+  <div id="app-container" class="flex flex-col h-full max-w-4xl mx-auto border-x border-zinc-200 dark:border-zinc-900 bg-white dark:bg-zinc-950 shadow-2xl transition-colors duration-200">
+    
+    <!-- Header -->
+    <header id="chat-header" class="flex items-center justify-between px-6 py-4 border-b border-zinc-200 dark:border-zinc-900 bg-white/80 dark:bg-zinc-950/80 backdrop-blur-md sticky top-0 z-10 transition-colors duration-200">
+      <div id="header-branding" class="flex items-center gap-3">
+        <!-- Shadow Chat Logo Icon -->
+        <div id="header-logo" class="w-10 h-10 rounded-xl bg-gradient-to-tr from-violet-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <svg class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+          </svg>
+        </div>
+        <div>
+          <h1 id="app-title" class="text-lg font-semibold tracking-tight text-zinc-900 dark:text-white leading-tight">Shadow Chat</h1>
+          <p id="app-subtitle" class="text-xs text-zinc-500 dark:text-zinc-400">Powered by Gemini 3.5 Flash</p>
+        </div>
+      </div>
+      
+      <!-- Search History Bar -->
+      <div id="search-container" class="relative flex-1 max-w-[160px] sm:max-w-[240px] mx-4 hidden min-[450px]:block">
+        <input 
+          id="search-input-field" 
+          type="text" 
+          placeholder="Search conversation..." 
+          class="w-full bg-zinc-100 dark:bg-zinc-900/40 hover:bg-zinc-200 dark:hover:bg-zinc-900/80 focus:bg-white dark:focus:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 text-xs rounded-lg pl-8 pr-7 py-2 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all placeholder-zinc-400 dark:placeholder-zinc-500"
+        />
+        <div class="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-2.5 text-zinc-500">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+        </div>
+        <!-- Clear search button -->
+        <button id="clear-search-btn" class="hidden absolute inset-y-0 right-0 flex items-center pr-2.5 text-zinc-500 hover:text-zinc-300 transition-colors focus:outline-none cursor-pointer">
+          <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      
+      <!-- Utility Actions -->
+      <div id="header-actions" class="flex items-center gap-2">
+        <!-- Persona Selector Dropdown -->
+        <div class="relative inline-block">
+          <select id="persona-select" class="appearance-none bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-850 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white text-xs rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all cursor-pointer font-medium" title="Choose AI Persona Preset">
+            <option value="Default" selected>Default Persona</option>
+            <option value="Concise">Concise</option>
+            <option value="Creative Writer">Creative Writer</option>
+            <option value="Technical Expert">Technical Expert</option>
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-zinc-500">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+
+        <!-- Model Selector Dropdown -->
+        <div class="relative inline-block">
+          <select id="model-select" class="appearance-none bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-850 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white text-xs rounded-lg pl-3 pr-8 py-2 focus:outline-none focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500 transition-all cursor-pointer font-medium">
+            <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash</option>
+            <option value="gemini-2.5-pro">Gemini 2.5 Pro</option>
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+          </select>
+          <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-zinc-500">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </div>
+
+        <button id="summarize-btn" class="p-2 text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-lg transition-all" title="Summarize Conversation">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+          </svg>
+        </button>
+        <!-- View Pinned Messages Button -->
+        <button id="toggle-pinned-btn" class="p-2 text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-lg transition-all relative" title="View Pinned Messages">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="17" x2="12" y2="22"></line>
+            <path d="M5 17h14v-1.76a2 2 0 0 0-.44-1.24l-2.33-2.91A4 4 0 0 1 15 8.57V5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v3.57a4 4 0 0 1-1.23 2.52l-2.33 2.9A2 2 0 0 0 5 15.24Z"></path>
+          </svg>
+          <span id="pinned-badge" class="absolute -top-0.5 -right-0.5 bg-indigo-600 text-white text-[9px] font-bold h-4 w-4 rounded-full flex items-center justify-center border border-white dark:border-zinc-950 hidden animate-pulse">0</span>
+        </button>
+        <button id="shortcuts-btn" class="p-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-lg transition-colors" title="Keyboard Shortcuts (Ctrl+/)">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+          </svg>
+        </button>
+        <button id="export-chat-btn" class="p-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-lg transition-colors" title="Export Chat Conversation">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+        </button>
+        <button id="clear-chat-btn" class="p-2 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-900 rounded-lg transition-colors" title="Clear Chat History">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Chat Content Wrapper to support side-by-side Pinned Sidebar -->
+    <div class="flex-1 flex overflow-hidden relative w-full">
+      <!-- Messages Window -->
+      <main id="chat-window" class="flex-1 overflow-y-auto px-6 py-6 space-y-6 scrollbar-thin scrollbar-thumb-zinc-850 dark:scrollbar-thumb-zinc-800 scrollbar-track-transparent">
+        
+        <!-- Welcome Card State (Shown when no messages exist) -->
+        <div id="welcome-card" class="flex flex-col items-center justify-center text-center py-12 max-w-md mx-auto space-y-6 my-auto">
+          <div id="welcome-icon" class="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-500 dark:text-zinc-400">
+            <svg class="w-8 h-8 text-indigo-500 dark:text-indigo-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.813 15.904L9 21l3.511-2.106A9.97 9.97 0 0012 19c4.418 0 8-3.134 8-7s-3.582-7-8-7-8 3.134-8 7c0 1.76.743 3.37 1.97 4.6l-.157 1.304z" />
+            </svg>
+          </div>
+          <div class="space-y-2">
+            <h2 id="welcome-title" class="text-xl font-semibold text-zinc-900 dark:text-white">Welcome to Shadow Chat</h2>
+            <p id="welcome-desc" class="text-sm text-zinc-600 dark:text-zinc-400 leading-relaxed">
+              A fast, sleek, and elegant chat companion. Type a message below or choose one of our suggested topics to get started.
+            </p>
+          </div>
+        </div>
+
+        <!-- Live Messages List Container -->
+        <div id="messages-list" class="space-y-6 hidden">
+          <!-- Messages are dynamically injected here -->
+        </div>
+
+        <!-- Typing Indicator -->
+        <div id="typing-indicator" class="flex items-start gap-4 hidden">
+          <div class="w-8 h-8 rounded-lg bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center flex-shrink-0">
+            <svg class="w-4 h-4 text-indigo-500 dark:text-indigo-400 animate-pulse" fill="currentColor" viewBox="0 0 20 20">
+              <path d="M13 10a1 1 0 110-2 1 1 0 010 2zm-3 0a1 1 0 110-2 1 1 0 010 2zm-3 0a1 1 0 110-2 1 1 0 010 2z"/>
+            </svg>
+          </div>
+          <div class="flex flex-col space-y-1 max-w-[80%]">
+            <div class="px-4 py-3 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl rounded-tl-none">
+              <div class="flex space-x-1.5 items-center h-5">
+                <div class="w-1.5 h-1.5 bg-zinc-500 rounded-full animate-bounce" style="animation-delay: 0ms"></div>
+                <div class="w-1.5 h-1.5 bg-zinc-500 rounded-full animate-bounce" style="animation-delay: 150ms"></div>
+                <div class="w-1.5 h-1.5 bg-zinc-500 rounded-full animate-bounce" style="animation-delay: 300ms"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
+
+      <!-- Pinned Messages Sidebar Panel -->
+      <aside id="pinned-sidebar" class="hidden w-full sm:w-80 border-l border-zinc-200 dark:border-zinc-900 bg-zinc-50 dark:bg-zinc-950 flex flex-col h-full overflow-hidden absolute md:relative right-0 top-0 bottom-0 z-30 shadow-2xl md:shadow-none transition-all duration-300">
+        <!-- Sidebar Header -->
+        <div class="p-4 border-b border-zinc-200 dark:border-zinc-900 flex items-center justify-between bg-zinc-100/40 dark:bg-zinc-900/40">
+          <div class="flex items-center gap-2 font-semibold text-xs tracking-wider uppercase text-zinc-500 dark:text-zinc-400">
+            <svg class="w-4 h-4 text-indigo-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="17" x2="12" y2="22"></line>
+              <path d="M5 17h14v-1.76a2 2 0 0 0-.44-1.24l-2.33-2.91A4 4 0 0 1 15 8.57V5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v3.57a4 4 0 0 1-1.23 2.52l-2.33 2.9A2 2 0 0 0 5 15.24Z"></path>
+            </svg>
+            <span>Pinned Cards</span>
+          </div>
+          <button id="close-pinned-btn" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-lg transition-colors cursor-pointer" title="Close Sidebar">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+        
+        <!-- Pinned Items Scroll List -->
+        <div id="pinned-items-container" class="flex-1 overflow-y-auto p-4 space-y-3.5 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-850">
+          <!-- Empty State (Shown initially or when no items are pinned) -->
+          <div id="pinned-empty-state" class="flex flex-col items-center justify-center text-center py-16 px-4 space-y-3">
+            <div class="w-12 h-12 rounded-xl bg-zinc-100 dark:bg-zinc-900/60 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-400 dark:text-zinc-500">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <line x1="12" y1="17" x2="12" y2="22"></line>
+                <path d="M5 17h14v-1.76a2 2 0 0 0-.44-1.24l-2.33-2.91A4 4 0 0 1 15 8.57V5a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v3.57a4 4 0 0 1-1.23 2.52l-2.33 2.9A2 2 0 0 0 5 15.24Z"></path>
+              </svg>
+            </div>
+            <div class="space-y-1">
+              <p class="text-xs font-semibold text-zinc-700 dark:text-zinc-300">No pinned cards yet</p>
+              <p class="text-[10px] text-zinc-500 dark:text-zinc-400 leading-normal max-w-[180px] mx-auto">
+                Pin key insights, solutions, or prompts in the chat stream to display them here.
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Side-Thread Panel -->
+      <aside id="thread-sidebar" class="hidden w-full sm:w-80 border-l border-zinc-200 dark:border-zinc-900 bg-zinc-50 dark:bg-zinc-950 flex flex-col h-full overflow-hidden absolute md:relative right-0 top-0 bottom-0 z-30 shadow-2xl md:shadow-none transition-all duration-300">
+        <!-- Sidebar Header -->
+        <div class="p-4 border-b border-zinc-200 dark:border-zinc-900 flex flex-col bg-zinc-100/40 dark:bg-zinc-900/40 gap-2">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2 font-semibold text-xs tracking-wider uppercase text-zinc-500 dark:text-zinc-400">
+              <svg class="w-4 h-4 text-indigo-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+              </svg>
+              <span>Side-Thread</span>
+            </div>
+            <button id="close-thread-btn" class="p-1.5 hover:bg-zinc-200 dark:hover:bg-zinc-900 text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 rounded-lg transition-colors cursor-pointer" title="Close Side-Thread">
+              <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+          <!-- Parent Message Context Quote -->
+          <div id="thread-parent-context" class="p-2.5 rounded bg-white dark:bg-zinc-900 border border-zinc-150 dark:border-zinc-800 text-[10px] text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed font-normal italic">
+            <!-- Programmatically updated -->
+          </div>
+        </div>
+        
+        <!-- Thread Replies Scroll List -->
+        <div id="thread-replies-container" class="flex-1 overflow-y-auto p-4 space-y-4 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-850">
+          <!-- Populated programmatically -->
+        </div>
+
+        <!-- Thread Typing Indicator -->
+        <div id="thread-typing-indicator" class="flex items-start gap-2.5 px-4 py-2 hidden">
+          <div class="flex flex-col space-y-1">
+            <div class="px-3 py-2 bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl rounded-tl-none">
+              <div class="flex space-x-1.5 items-center h-4">
+                <div class="w-1.2 h-1.2 bg-zinc-500 rounded-full animate-bounce" style="animation-delay: 0ms"></div>
+                <div class="w-1.2 h-1.2 bg-zinc-500 rounded-full animate-bounce" style="animation-delay: 150ms"></div>
+                <div class="w-1.2 h-1.2 bg-zinc-500 rounded-full animate-bounce" style="animation-delay: 300ms"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thread Bottom Reply Input -->
+        <div class="p-4 border-t border-zinc-200 dark:border-zinc-900 bg-white/50 dark:bg-zinc-950/50 backdrop-blur-md">
+          <div class="relative flex items-center gap-2">
+            <input 
+              type="text" 
+              id="thread-input" 
+              placeholder="Reply to this point..." 
+              autocomplete="off"
+              class="w-full pl-3 pr-10 py-2.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 text-xs text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 transition-all"
+            />
+            <button 
+              id="thread-send-btn" 
+              disabled
+              class="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center w-7 h-7 bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-150 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 text-white rounded-md transition-all cursor-pointer disabled:cursor-not-allowed"
+            >
+              <svg class="w-3.5 h-3.5 transform rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Word Count Status Bar -->
+    <div id="word-count-bar" class="px-6 py-2.5 bg-zinc-50 dark:bg-zinc-950 border-t border-zinc-200 dark:border-zinc-900 text-xs text-zinc-500 dark:text-zinc-400 flex items-center justify-between select-none transition-colors duration-200">
+      <div class="flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span>Conversation Stats</span>
+      </div>
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-1.5">
+          <span>Word count:</span>
+          <span class="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium font-mono text-[11px]" id="word-count-val">0</span>
+        </div>
+        <div class="flex items-center gap-1.5 border-l border-zinc-200 dark:border-zinc-800 pl-4">
+          <svg class="w-3.5 h-3.5 text-zinc-500 dark:text-zinc-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>Est. reading time:</span>
+          <span class="px-2 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-medium font-mono text-[11px]" id="reading-time-val">0 sec</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Input and Control Segment -->
+    <footer id="chat-footer" class="p-6 border-t border-zinc-200 dark:border-zinc-900 bg-white/50 dark:bg-zinc-950/50 backdrop-blur-md transition-colors duration-200">
+      
+      <!-- Suggestion chips (Hidden after conversation starts) -->
+      <div id="suggestions-grid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-4">
+        <button id="suggest-1" class="text-left p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all text-xs group" data-prompt="Explain quantum computing in simple terms for a beginner.">
+          <span class="block font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors mb-0.5">Quantum Computing</span>
+          <span class="block text-zinc-500 dark:text-zinc-400 line-clamp-1">Explain in simple terms for beginners.</span>
+        </button>
+        <button id="suggest-2" class="text-left p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all text-xs group" data-prompt="Write a professional email asking for feedback on a newly deployed software feature.">
+          <span class="block font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors mb-0.5">Professional Email</span>
+          <span class="block text-zinc-500 dark:text-zinc-400 line-clamp-1">Ask for feedback on a software feature.</span>
+        </button>
+        <button id="suggest-3" class="text-left p-3 rounded-xl bg-zinc-50 dark:bg-zinc-900/60 hover:bg-zinc-100 dark:hover:bg-zinc-900 border border-zinc-200 dark:border-zinc-800/80 hover:border-zinc-300 dark:hover:border-zinc-700 transition-all text-xs group" data-prompt="Generate an image of a majestic futuristic city with holographic sky highways, watercolor painting style.">
+          <span class="block font-medium text-zinc-700 dark:text-zinc-300 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors mb-0.5">Image Generation</span>
+          <span class="block text-zinc-500 dark:text-zinc-400 line-clamp-1">Draw a majestic futuristic city with watercolor style.</span>
+        </button>
+      </div>
+
+      <!-- Main Input Bar -->
+      <div id="input-container" class="relative flex items-center gap-3">
+        <div class="relative flex-1">
+          <input 
+            type="text" 
+            id="chat-input" 
+            placeholder="Type your message here..." 
+            autocomplete="off"
+            class="w-full pl-4 pr-12 py-3.5 bg-zinc-50 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/50 focus:border-indigo-500 text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 transition-all"
+          />
+          <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
+            <!-- Loading state indicator -->
+            <div id="input-loading" class="hidden">
+              <svg class="animate-spin h-5 w-5 text-indigo-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+              </svg>
+            </div>
+          </div>
+        </div>
+        
+        <!-- Record Audio Button -->
+        <button 
+          id="record-btn" 
+          type="button"
+          class="flex items-center justify-center w-12 h-12 bg-zinc-50 hover:bg-zinc-100 dark:bg-zinc-900 dark:hover:bg-zinc-850 border border-zinc-200 dark:border-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-700 text-zinc-500 dark:text-zinc-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-xl shadow-lg transition-all cursor-pointer flex-shrink-0 relative group"
+          title="Record Voice"
+        >
+          <!-- Red pulsing active indicator -->
+          <span id="record-active-indicator" class="absolute top-1.5 right-1.5 w-2.5 h-2.5 bg-rose-500 rounded-full animate-ping hidden"></span>
+          <!-- Microphone Icon -->
+          <svg id="record-icon" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+          </svg>
+        </button>
+        
+        <button 
+          id="send-btn" 
+          disabled
+          class="flex items-center justify-center w-12 h-12 bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-100 dark:disabled:bg-zinc-800 disabled:text-zinc-400 dark:disabled:text-zinc-600 text-white rounded-xl shadow-lg shadow-indigo-600/10 hover:shadow-indigo-500/20 disabled:shadow-none transition-all cursor-pointer disabled:cursor-not-allowed flex-shrink-0"
+        >
+          <svg class="w-5 h-5 transform rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- App Metadata Footer Info -->
+      <div id="footer-branding-label" class="mt-3 flex items-center justify-between text-[11px] text-zinc-500 px-1">
+        <span>Press Enter to send</span>
+        <span>Standard Gemini SDK API Interface</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden opacity-0 transition-all duration-200">
+    <div class="relative w-full max-w-md bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-2xl p-6 overflow-hidden max-h-[90vh] flex flex-col transform scale-95 transition-all duration-200" id="shortcuts-modal-content">
+      <!-- Header -->
+      <div class="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-900">
+        <div class="flex items-center gap-2">
+          <div class="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 dark:text-indigo-400">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 font-sans">Keyboard Shortcuts</h3>
+        </div>
+        <button id="close-shortcuts-btn" class="p-1.5 text-zinc-500 hover:text-zinc-300 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer" title="Close (Esc)">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Shortcut List -->
+      <div class="flex-1 overflow-y-auto py-4 space-y-4 pr-1 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-800">
+        <!-- Chat Section -->
+        <div>
+          <h4 class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-2 font-sans">Messaging & Audio</h4>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Send message</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Enter</kbd>
+                <span class="text-[10px] text-zinc-500 self-center">or</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Ctrl</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Enter</kbd>
+              </div>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Toggle voice recording</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Alt</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">V</kbd>
+              </div>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Stop active read aloud</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Esc</kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Navigation & Search Section -->
+        <div>
+          <h4 class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-2 font-sans">Search & Navigation</h4>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Focus search bar</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Ctrl</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">K</kbd>
+              </div>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Clear search field</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Ctrl</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">K</kbd>
+                <span class="text-[10px] text-zinc-500 self-center">or</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Esc</kbd>
+              </div>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Toggle shortcuts panel</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Ctrl</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">/</kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Thread Management -->
+        <div>
+          <h4 class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider mb-2 font-sans">Conversation Thread</h4>
+          <div class="space-y-2">
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Export chat backup</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Ctrl</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Shift</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">S</kbd>
+              </div>
+            </div>
+            <div class="flex items-center justify-between py-1.5 border-b border-zinc-100 dark:border-zinc-900/40">
+              <span class="text-xs text-zinc-600 dark:text-zinc-400">Clear chat history</span>
+              <div class="flex gap-1">
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Ctrl</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">Shift</kbd>
+                <span class="text-zinc-500 text-[10px] self-center">+</span>
+                <kbd class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-[10px] text-zinc-700 dark:text-zinc-300 font-mono font-bold shadow">X</kbd>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Footer Note -->
+      <div class="pt-4 border-t border-zinc-100 dark:border-zinc-900 flex justify-between items-center text-[11px] text-zinc-500 font-sans">
+        <span>Click outside to dismiss</span>
+        <span class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-mono text-[10px]">Esc</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Conversation Summary Modal -->
+  <div id="summary-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm hidden opacity-0 transition-all duration-200">
+    <div class="relative w-full max-w-lg bg-white dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800/80 rounded-2xl shadow-2xl p-6 overflow-hidden max-h-[90vh] flex flex-col transform scale-95 transition-all duration-200" id="summary-modal-content">
+      <!-- Header -->
+      <div class="flex items-center justify-between pb-4 border-b border-zinc-100 dark:border-zinc-900">
+        <div class="flex items-center gap-2">
+          <div class="p-1.5 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-500 dark:text-indigo-400">
+            <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+            </svg>
+          </div>
+          <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100 font-sans">Conversation Summary</h3>
+        </div>
+        <button id="close-summary-btn" class="p-1.5 text-zinc-500 hover:text-zinc-300 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-900 transition-colors cursor-pointer" title="Close (Esc)">
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Content Area -->
+      <div class="flex-1 overflow-y-auto py-4 space-y-4 pr-1 scrollbar-thin scrollbar-thumb-zinc-200 dark:scrollbar-thumb-zinc-800" id="summary-text-container">
+        <!-- Skeleton Loading State -->
+        <div id="summary-skeleton" class="hidden space-y-3 py-2 animate-pulse">
+          <div class="h-4 bg-zinc-200 dark:bg-zinc-850 rounded w-3/4"></div>
+          <div class="h-3 bg-zinc-100 dark:bg-zinc-900 rounded w-11/12"></div>
+          <div class="h-3 bg-zinc-100 dark:bg-zinc-900 rounded w-full"></div>
+          <div class="h-3 bg-zinc-100 dark:bg-zinc-900 rounded w-4/5"></div>
+          <div class="h-4 bg-zinc-200 dark:bg-zinc-850 rounded w-1/2 mt-6"></div>
+          <div class="h-3 bg-zinc-100 dark:bg-zinc-900 rounded w-5/6"></div>
+          <div class="h-3 bg-zinc-100 dark:bg-zinc-900 rounded w-11/12"></div>
+        </div>
+
+        <!-- Real content markdown formatted -->
+        <div id="summary-content" class="text-xs text-zinc-700 dark:text-zinc-300 leading-relaxed font-sans prose prose-invert max-w-none">
+          <!-- Will be filled programmatically -->
+        </div>
+
+        <!-- Empty state warning -->
+        <div id="summary-empty-state" class="hidden flex flex-col items-center justify-center py-6 text-center">
+          <div class="w-12 h-12 rounded-full bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center text-zinc-500 mb-3">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+            </svg>
+          </div>
+          <p class="text-zinc-800 dark:text-zinc-300 font-medium text-sm mb-1">No conversation history yet</p>
+          <p class="text-zinc-600 dark:text-zinc-500 text-xs max-w-xs leading-relaxed font-sans">Send some messages first! Once you have some messages in your chat, you can generate an AI summary.</p>
+        </div>
+      </div>
+
+      <!-- Footer & Action Buttons -->
+      <div class="pt-4 border-t border-zinc-100 dark:border-zinc-900 flex justify-between items-center text-[11px] text-zinc-500 font-sans">
+        <div class="flex items-center gap-2">
+          <button id="copy-summary-btn" class="hidden items-center gap-1.5 px-3 py-1.5 bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-900 dark:hover:bg-zinc-850 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-white rounded-lg transition-colors cursor-pointer text-xs font-medium">
+            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span id="copy-summary-btn-text">Copy Summary</span>
+          </button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-zinc-500">Dismiss with</span>
+          <span class="px-1.5 py-0.5 rounded bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 font-mono text-[10px]">Esc</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/index.ts"></script>
+</body>
+</html>
